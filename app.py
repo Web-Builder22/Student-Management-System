@@ -1,6 +1,6 @@
-from flask import Flask,render_template,request,url_for,flash,redirect,session
+from flask import Flask, render_template, request, url_for, flash, redirect, session, jsonify
 from flaskext.mysql import MySQL
-from werkzeug.security import generate_password_hash,check_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 import pymysql.cursors
 import os
@@ -8,9 +8,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-
 app = Flask(__name__)
-
 
 app.config['MYSQL_DATABASE_HOST'] = os.getenv('MYSQL_DATABASE_HOST', 'localhost')
 app.config['MYSQL_DATABASE_USER'] = os.getenv('MYSQL_DATABASE_USER', 'root')
@@ -18,18 +16,17 @@ app.config['MYSQL_DATABASE_PASSWORD'] = os.getenv('MYSQL_DATABASE_PASSWORD')
 app.config['MYSQL_DATABASE_DB'] = os.getenv('MYSQL_DATABASE_DB', 'student_management')
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY')
 
-mysql = MySQL(app,cursorclass=pymysql.cursors.DictCursor)
+mysql = MySQL(app, cursorclass=pymysql.cursors.DictCursor)
+
 
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
 
-        # If the user is not logged in, send them to login
         if "user_id" not in session:
             flash("Please login first.", "danger")
             return redirect(url_for("login"))
 
-        # Otherwise run the original route function
         return f(*args, **kwargs)
 
     return decorated_function
@@ -37,8 +34,7 @@ def login_required(f):
 
 @app.route('/')
 def home():
-     return render_template('home.html')
-
+    return render_template('home.html')
 
 
 @app.route("/students")
@@ -48,11 +44,9 @@ def students():
     conn = mysql.get_db()
     cur = conn.cursor()
 
-    # Get search value from the URL
     search = request.args.get("search", "").strip()
 
     if search:
-
         cur.execute(
             """
             SELECT *
@@ -63,9 +57,7 @@ def students():
             """,
             (f"%{search}%", f"%{search}%")
         )
-
     else:
-
         cur.execute(
             """
             SELECT *
@@ -75,35 +67,30 @@ def students():
         )
 
     students = cur.fetchall()
-
     cur.close()
 
     return render_template(
         "students.html",
         students=students
     )
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    
-
 
     conn = mysql.get_db()
     cur = conn.cursor()
 
-    # Total students
     cur.execute("SELECT COUNT(*) AS total_students FROM students")
     total_students = cur.fetchone()
 
-    # Total users
     cur.execute("SELECT COUNT(*) AS total_users FROM users")
     total_users = cur.fetchone()
 
-    # Total courses
     cur.execute("SELECT COUNT(DISTINCT course) AS total_courses FROM students")
     total_courses = cur.fetchone()
 
-    # Recent students
     cur.execute("""
         SELECT *
         FROM students
@@ -122,9 +109,11 @@ def dashboard():
         recent_students=recent_students
     )
 
+
 @app.route('/add-student', methods=['GET', 'POST'])
 @login_required
 def add_student():
+
     if request.method == "POST":
 
         name = request.form["name"]
@@ -152,30 +141,24 @@ def add_student():
 
     return render_template("add_student.html")
 
+
 @app.route('/student/<int:id>/edit-student', methods=['GET', 'POST'])
 @login_required
 def edit_student(id):
 
-
     conn = mysql.get_db()
     cur = conn.cursor()
 
-
     if request.method == "POST":
-
-      
-
 
         name = request.form["name"]
         course = request.form["course"]
         age = request.form["age"]
 
-       
         if name == "" or course == "" or age == "":
             flash("All fields are required.", "danger")
             return redirect(f"/student/{id}/edit-student")
 
-        
         cur.execute(
             """
             UPDATE students
@@ -188,17 +171,12 @@ def edit_student(id):
             (name, course, age, id)
         )
 
-       
         conn.commit()
-
-       
         cur.close()
 
         flash("Student updated successfully!", "success")
 
-        
         return redirect("/students")
-
 
     cur.execute(
         "SELECT * FROM students WHERE id = %s",
@@ -206,7 +184,6 @@ def edit_student(id):
     )
 
     student = cur.fetchone()
-
     cur.close()
 
     return render_template(
@@ -218,7 +195,7 @@ def edit_student(id):
 @app.route('/student/<int:id>/delete', methods=['POST'])
 @login_required
 def delete_student(id):
- 
+
     conn = mysql.get_db()
     cur = conn.cursor()
 
@@ -233,9 +210,6 @@ def delete_student(id):
     flash("Student deleted successfully!", "success")
 
     return redirect("/students")
-    
-
-
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -247,7 +221,6 @@ def register():
         email = request.form["email"].strip()
         password = request.form["password"]
 
-        
         if username == "" or email == "" or password == "":
             flash("Please fill in all fields.", "danger")
             return redirect(url_for("register"))
@@ -266,7 +239,6 @@ def register():
             flash("Email already exists.", "danger")
             cur.close()
             return redirect(url_for("register"))
-
 
         hashed_password = generate_password_hash(password)
 
@@ -291,7 +263,6 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
-   
     if "user_id" in session:
         return redirect(url_for("students"))
 
@@ -332,9 +303,6 @@ def login():
     return render_template("login.html")
 
 
-
-
-
 @app.route("/logout")
 def logout():
 
@@ -345,8 +313,173 @@ def logout():
     return redirect(url_for("login"))
 
 
+# REST API ENDPOINTS
+
+@app.route("/api/students", methods=["GET"])
+@login_required
+def api_get_students():
+
+    conn = mysql.get_db()
+    cur = conn.cursor()
+
+    cur.execute("SELECT * FROM students ORDER BY id ASC")
+    students = cur.fetchall()
+
+    cur.close()
+
+    return jsonify(students), 200
 
 
+@app.route("/api/students/<int:id>", methods=["GET"])
+@login_required
+def api_get_student(id):
+
+    conn = mysql.get_db()
+    cur = conn.cursor()
+
+    cur.execute("SELECT * FROM students WHERE id = %s", (id,))
+    student = cur.fetchone()
+
+    cur.close()
+
+    if not student:
+        return jsonify({"error": "Student not found"}), 404
+
+    return jsonify(student), 200
+
+
+@app.route("/api/students", methods=["POST"])
+@login_required
+def api_add_student():
+
+    data = request.get_json(silent=True) or {}
+
+    name = data.get("name")
+    course = data.get("course")
+    age = data.get("age")
+
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({"error": "Valid name is required"}), 400
+
+    if not isinstance(course, str) or not course.strip():
+        return jsonify({"error": "Valid course is required"}), 400
+
+    if age is None or isinstance(age, bool):
+        return jsonify({"error": "Age is required"}), 400
+
+    try:
+        age = int(age)
+    except (ValueError, TypeError):
+        return jsonify({"error": "Age must be a valid number"}), 400
+
+    if age <= 0:
+        return jsonify({"error": "Age must be greater than zero"}), 400
+
+    conn = mysql.get_db()
+    cur = conn.cursor()
+
+    cur.execute(
+        "INSERT INTO students (name, course, age) VALUES (%s, %s, %s)",
+        (name.strip(), course.strip(), age)
+    )
+
+    conn.commit()
+    student_id = cur.lastrowid
+    cur.close()
+
+    return jsonify({
+        "message": "Student added successfully",
+        "student_id": student_id
+    }), 201
+
+
+@app.route("/api/students/<int:id>", methods=["PUT"])
+@login_required
+def api_update_student(id):
+
+    data = request.get_json(silent=True) or {}
+
+    name = data.get("name")
+    course = data.get("course")
+    age = data.get("age")
+
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({"error": "Valid name is required"}), 400
+
+    if not isinstance(course, str) or not course.strip():
+        return jsonify({"error": "Valid course is required"}), 400
+
+    if age is None or isinstance(age, bool):
+        return jsonify({"error": "Age is required"}), 400
+
+    try:
+        age = int(age)
+    except (ValueError, TypeError):
+        return jsonify({"error": "Age must be a valid number"}), 400
+
+    if age <= 0:
+        return jsonify({"error": "Age must be greater than zero"}), 400
+
+    conn = mysql.get_db()
+    cur = conn.cursor()
+
+    cur.execute(
+        "SELECT id FROM students WHERE id = %s",
+        (id,)
+    )
+
+    student = cur.fetchone()
+
+    if not student:
+        cur.close()
+        return jsonify({"error": "Student not found"}), 404
+
+    cur.execute(
+        """
+        UPDATE students
+        SET name = %s, course = %s, age = %s
+        WHERE id = %s
+        """,
+        (name.strip(), course.strip(), age, id)
+    )
+
+    conn.commit()
+    cur.close()
+
+    return jsonify({
+        "message": "Student updated successfully"
+    }), 200
+
+
+@app.route("/api/students/<int:id>", methods=["DELETE"])
+@login_required
+def api_delete_student(id):
+
+    conn = mysql.get_db()
+    cur = conn.cursor()
+
+    cur.execute(
+        "SELECT id FROM students WHERE id = %s",
+        (id,)
+    )
+
+    student = cur.fetchone()
+
+    if not student:
+        cur.close()
+        return jsonify({"error": "Student not found"}), 404
+
+    cur.execute(
+        "DELETE FROM students WHERE id = %s",
+        (id,)
+    )
+
+    conn.commit()
+    cur.close()
+
+    return jsonify({
+        "message": "Student deleted successfully"
+    }), 200
 
 
 if __name__ == "__main__":

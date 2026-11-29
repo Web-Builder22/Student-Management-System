@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "\thttp://127.0.0.1:5000/api/students/1"
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Ali Khan\",\r
+
+    \    \"course\": \"Artificial Intelligence\",\r
+
+    \    \"age\": 22\r
+
+    }"
+order: 3000

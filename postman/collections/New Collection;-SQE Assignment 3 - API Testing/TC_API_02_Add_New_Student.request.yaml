@@ -1,0 +1,40 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/students
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Ali Khan\",\r
+
+    \    \"course\": \"Software Engineering\",\r
+
+    \    \"age\": 21\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code is 201\", function () {\r
+
+      \    pm.response.to.have.status(201);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Success message is correct\", function () {\r
+
+      \    pm.expect(pm.response.json().message).to.eql(\"Student added successfully\");\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Student ID is present\", function () {\r
+
+      \    pm.expect(pm.response.json()).to.have.property(\"student_id\");\r
+
+      });"
+    language: text/javascript
+order: 7000

@@ -1,0 +1,21 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/students/1
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code is 200\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Delete successful\", function () {\r
+
+      \    pm.expect(pm.response.json().message).to.eql(\"Student deleted successfully\");\r
+
+      });"
+    language: text/javascript
+order: 11000

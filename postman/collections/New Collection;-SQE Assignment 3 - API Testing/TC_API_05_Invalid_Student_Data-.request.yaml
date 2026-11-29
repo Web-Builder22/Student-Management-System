@@ -1,0 +1,15 @@
+$kind: http-request
+name: TC_API_05_Invalid_Student_Data.
+description: ""
+url: http://127.0.0.1:5000/api/students
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Test Student\",\r
+
+    \    \"age\": 20\r
+
+    }"
+order: 5000
